@@ -46,7 +46,7 @@ export function useOdds(matchId?: string) {
   useEffect(() => {
     if (!autoRefresh) return;
     const interval = setInterval(() => {
-      setTick((prev) => prev + 1);
+      if (!document.hidden) setTick((prev) => prev + 1);
     }, 15000);
     return () => clearInterval(interval);
   }, [autoRefresh]);

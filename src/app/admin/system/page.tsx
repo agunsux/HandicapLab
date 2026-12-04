@@ -1,7 +1,7 @@
 import { getProviderHealth } from '@/lib/providers/quotaManager';
 import React from 'react';
 
-export const dynamic = 'force-static';
+export const dynamic = 'force-dynamic';
 
 export default async function AdminSystemPage() {
   const healthData = await getProviderHealth().catch(() => []);

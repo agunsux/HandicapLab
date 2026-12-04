@@ -2,6 +2,8 @@ import { MetadataRoute } from 'next';
 import { getTopLeagues } from '@/lib/data/leagues';
 import { getAllTeams } from '@/lib/data/teams';
 
+export const revalidate = 900;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = 'https://handicaplab.dev';
 

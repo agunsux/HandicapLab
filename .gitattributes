@@ -1,0 +1,4 @@
+# The protected benchmark is hashed as raw bytes on every platform.
+data/verification/live_prediction_ledger.jsonl text eol=lf
+data/golden/europe/canonical_matches.jsonl text eol=lf
+data/golden/europe/market_odds.jsonl text eol=lf

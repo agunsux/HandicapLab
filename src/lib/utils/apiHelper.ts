@@ -41,7 +41,7 @@ export class ApiHelper {
       }
     }
 
-    return NextResponse.json(payload, { status });
+    return NextResponse.json(payload, { status, headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
   }
 
   /**

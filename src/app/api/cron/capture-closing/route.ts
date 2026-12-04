@@ -4,6 +4,8 @@ import { oddsApiClient } from '@/lib/apis/oddspapi';
 import { CronLogger } from '@/lib/services/cronLogger';
 import { runHealthCheck } from '@/lib/services/healthChecker';
 
+import { noActiveData } from '@/lib/cronGuard';
+
 const SPORT_MAP: Record<number, string> = {
   39: 'soccer_epl',
   2: 'soccer_uefa_champs_league',
@@ -31,11 +33,11 @@ export async function POST(request: Request) {
 
 async function handleCaptureClosing(request: Request) {
   const authHeader = request.headers.get('authorization');
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const logId = await CronLogger.start('capture-closing');
+  let logId: string | null = null;
 
   const now = new Date();
   const rangeStart = new Date(now.getTime() - 5 * 60 * 1000).toISOString();
@@ -57,13 +59,15 @@ async function handleCaptureClosing(request: Request) {
       throw new Error(`Failed to fetch pending signals for closing capture: ${fetchErr.message}`);
     }
 
-    if (!pendingSignals || pendingSignals.length === 0) {
+    if (!pendingSignals) throw new Error('Missing pending signal data');
+    if (noActiveData(pendingSignals)) {
       console.log('[CaptureClosing Cron] No pending signals starting in the next 15 minutes.');
       return NextResponse.json({ success: true, capturedCount: 0 });
     }
 
     console.log(`[CaptureClosing Cron] Found ${pendingSignals.length} pending signals to capture closing odds for.`);
 
+    logId = await CronLogger.start('capture-closing');
     // 2. Fetch league configs to resolve sport keys
     const { LEAGUE_REGISTRY } = await import('@/lib/crons/leagueRegistry');
 
@@ -228,7 +232,7 @@ async function handleCaptureClosing(request: Request) {
     return NextResponse.json({ success: true, capturedCount });
   } catch (error: any) {
     console.error('[CaptureClosing Cron Fatal Error]:', error);
-    await CronLogger.end(logId, 0, error);
+    if (logId) await CronLogger.end(logId, 0, error);
     try {
       await runHealthCheck();
     } catch (hcErr) {

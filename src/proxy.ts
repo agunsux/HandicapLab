@@ -21,7 +21,7 @@ export function proxy(request: NextRequest) {
         if (rateLimit.count > 100) {
           return new NextResponse(
             JSON.stringify({ success: false, error: 'Too Many Requests', request_id: 'rl_' + now }),
-            { status: 429, headers: { 'content-type': 'application/json' } }
+            { status: 429, headers: { 'content-type': 'application/json', 'Cache-Control': 'private, no-store, max-age=0' } }
           );
         }
       } else {
@@ -36,12 +36,12 @@ export function proxy(request: NextRequest) {
   // 2. Protect all API admin paths (/api/admin/*)
   if (pathname.startsWith('/api/admin')) {
     const adminSecret = request.headers.get('x-admin-secret');
-    const expectedSecret = process.env.ADMIN_SECRET || 'fallback_admin_secret_key';
+    const expectedSecret = process.env.ADMIN_SECRET;
 
     if (!adminSecret || adminSecret !== expectedSecret) {
       return new NextResponse(
         JSON.stringify({ success: false, error: 'Unauthorized admin access', request_id: 'auth_' + Date.now() }),
-        { status: 401, headers: { 'content-type': 'application/json' } }
+        { status: 401, headers: { 'content-type': 'application/json', 'Cache-Control': 'private, no-store, max-age=0' } }
       );
     }
   }
@@ -49,23 +49,24 @@ export function proxy(request: NextRequest) {
   // 3. Protect all visual /admin page paths
   if (pathname.startsWith('/admin') && pathname !== '/admin/login' && !pathname.startsWith('/admin/login/api')) {
     const adminSecretCookie = request.cookies.get('admin_secret')?.value;
-    const expectedSecret = process.env.ADMIN_SECRET || 'fallback_admin_secret_key';
+    const expectedSecret = process.env.ADMIN_SECRET;
 
     if (!adminSecretCookie || adminSecretCookie !== expectedSecret) {
       const loginUrl = new URL('/admin/login', request.url);
       loginUrl.searchParams.set('redirect', pathname);
-      return NextResponse.redirect(loginUrl);
+      return NextResponse.redirect(loginUrl, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
     }
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  response.headers.set('Cache-Control', 'private, no-store, max-age=0');
+  return response;
 }
 
 export const config = {
   matcher: [
     '/admin/:path*',
-    '/api/admin/:path*',
-    '/api/signals/:path*',
-    '/api/feed/:path*'
+    '/api/:path*',
+    '/auth/:path*'
   ],
 };

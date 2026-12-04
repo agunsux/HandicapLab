@@ -154,9 +154,11 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      { source: '/_next/static/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
       {
         source: '/api/:path*',
         headers: [
+          { key: 'Cache-Control', value: 'private, no-store, max-age=0' },
           { key: 'Access-Control-Allow-Origin', value: '*' },
           { key: 'Access-Control-Allow-Methods', value: 'GET,POST,OPTIONS,DELETE' },
           { key: 'Access-Control-Allow-Headers', value: 'Content-Type, Authorization' },

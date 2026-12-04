@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase.server';
 
-export const revalidate = 300; // 5 minutes cache
+import { singleFlightTtlCache, feedHeaders, PRIVATE } from '@/lib/singleFlightTtlCache';
 
 export const RESEARCH_HONESTY_BANNER =
   'HandicapLab quantitative model evaluations benchmarked against Pinnacle closing lines. Production ledger active since 2026-09-06.';
@@ -61,8 +61,7 @@ export const SEEDED_MODELS = [
   },
 ];
 
-export async function GET() {
-  try {
+const loadPredictions = singleFlightTtlCache(async () => {
     let predictions: any[] = [];
 
     const { data, error } = await supabase
@@ -71,7 +70,8 @@ export async function GET() {
       .order('kickoff_utc', { ascending: true })
       .limit(100);
 
-    if (!error && data && data.length > 0) {
+    if (error) throw error;
+    if (data && data.length > 0) {
       predictions = data
         .filter((p) => !p.rejection_reason && p.verdict !== 'LEWATI')
         .map((p) => ({
@@ -118,6 +118,12 @@ export async function GET() {
       };
     });
 
+    return enriched;
+});
+
+export async function GET(request?: Request) {
+  try {
+    const enriched = await loadPredictions();
     return NextResponse.json(
       {
         status: 'SUCCESS',
@@ -128,11 +134,11 @@ export async function GET() {
       {
         headers: {
           'Access-Control-Allow-Origin': '*',
-          'Cache-Control': 'public, max-age=300, s-maxage=300',
+          ...feedHeaders(request),
         },
       }
     );
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Internal Error' }, { status: 500 });
+    return NextResponse.json({ error: err.message || 'Internal Error' }, { status: 500, headers: { "Cache-Control": PRIVATE } });
   }
 }
